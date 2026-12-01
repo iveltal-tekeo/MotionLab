@@ -44,7 +44,7 @@ read its section in `docs\app_pages.md`** (the table under **Pages** below).
   refs, docs, library, knowledge, fonts (0.4.6), logos (2026-10-16) only. Writes only: verdicts / feedback exports, library picks, `.app\`,
   `settings.json`, downloads into `refs\` (+ `refs\audio\`), `analysis\<name>\meta.json` (category / tags / label),
   a thumbnail set's or a text set's folder (`analysis\thumbs\<set>\`, `analysis\texts\<set>\`, through `thumbsets` /
-  `textsets`), a video's notes (2026-10-27, `analysis\notes\<name>\`: `mine.md` = My notes, note.json `label` / `tags` /
+  `textsets`), a video's notes (2026-10-27, `analysis\notes\<name>\`: `mine.md` = My notes, note.json `label` / `topic` / `tags` /
   `done` - through `motionlab\notes.py`; notes.json only through `notes.py save`, Claude's gate), a video's SPARK
   (2026-10-30, `analysis\spark\<name>\` - only its jobs write it, `tools\spark.py`; spark.json only through `spark.py save`),
   where people left (2026-11-02: a screenshot the user adds = a new file in `knowledge\local\retention\`, the traced
@@ -478,7 +478,7 @@ raw body -> `knowledge\local\brand\sound_logo.<ext>`), POST `/api/brand/sound_lo
 GET `/api/brand` `_sound_words`, New edit's `ambience`; 47 (2026-10-26, the Editor's keyframes and transitions): the
 `.../miniedit/preview` and `.../miniedit` changes take `prop` / `props` / `dir` (data.ME_KEYS - an older server refused
 them as "a change the Editor does not know"); 48 (2026-10-27, Analyser > Notes): GET `/api/notes`, `/api/notes/<name>`,
-`/api/notes/<name>/md?transcript=1`, POST `/api/notes/batch`, `/api/notes/<name>/mine` | `/meta` (label, tags, done),
+`/api/notes/<name>/md?transcript=1`, POST `/api/notes/batch`, `/api/notes/<name>/mine` | `/meta` (label, tags, done; 2026-12-01 topic),
 the job `notes`, the Delete kinds `notes` / `notes_video` (the video alone - the notes stay), the preset `mp4_720`; 49
 (2026-10-27, the Editor's captions list): the changes `captions` {edits: [{graphic, cue, text}]} (many captions at once)
 and `capmerge` (data.ME_KEYS `edits` - an older server refused them), GET `/api/editor/sound` `dur`; 50 (2026-10-29,

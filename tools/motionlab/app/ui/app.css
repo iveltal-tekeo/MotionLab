@@ -3547,6 +3547,28 @@ body[data-page] .head .mtitle h1::before { display: none; }         /* the masco
 /* Notes: the cards and one video's notes (#/note/<name>) - one reading column, the video and My notes beside it */
 .ncard .ntl2 { padding: 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ngrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); gap: 28px; align-items: start; margin-top: 16px; }
+/* a note's topic + the day it was analysed (2026-12-01): one colour per topic (topicCol), a click filters by it */
+.ncard .pfacts { flex-wrap: nowrap; }
+.ncard .nfl { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ncard .nfl .ntopic { max-width: 100%; flex: 0 0 auto; }
+.ncard .nfl > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ntopic { flex: none; --c: var(--acc); font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.5; padding: 1px 9px; border-radius: 999px; cursor: pointer;
+  color: color-mix(in srgb, var(--c) 80%, #fff); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ntopic:hover { background: color-mix(in srgb, var(--c) 26%, transparent); }
+.head .sub .ntopic { vertical-align: 1px; margin-right: 2px; }
+.nday { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.nday .i { width: 13px; height: 13px; }
+.ntchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.ntchips:empty { display: none; }
+.ntchip { --c: var(--muted); font: inherit; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; cursor: pointer;
+  color: var(--text); background: var(--panel); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line)); }
+.ntchip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.ntchip[data-topic=""]::before { display: none; }
+.ntchip span { font-size: 11px; color: var(--dim); }
+.ntchip:hover { border-color: color-mix(in srgb, var(--c) 70%, var(--line)); }
+.ntchip.on { background: color-mix(in srgb, var(--c) 20%, var(--panel)); border-color: var(--c); color: #fff; }
+.ntchip[data-topic=""].on { --c: var(--acc); }
 @media (max-width: 1150px) { .ngrid { grid-template-columns: minmax(0, 1fr); } }
 .nnotes { min-width: 0; font-size: 14.5px; line-height: 1.55; }
 /* the notes, structured like a Notion page (2026-10-29, the user: "more structurally, kinda like Notion", "half the page

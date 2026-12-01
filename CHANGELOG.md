@@ -7,6 +7,12 @@ between them (fixes, upkeep, polish). The same notes in Spanish, from 0.5.1 on: 
 
 ## Unreleased
 
+- **Notes: a topic on every video, one click to see only that topic** - with many videos the Notes list was hard to
+  find your way through. Every card now shows its topic (Trading, WoW Forever, Music...) in a colour of
+  its own and the day it was analysed. Above the list, one chip per topic with how many notes it has: click one and
+  only those notes stay; *All topics* brings everything back. Claude gives each new video a topic with its notes,
+  reusing the ones you already have, and your existing notes got theirs. To change one, use *edit* on a video's notes
+  page (*Name, topic and tags*); your own topic stays even when Claude writes the notes again.
 - **A hand-drawn map of every video's notes** - a video's notes now open with a sketched mind map under the TL;DR:
   the subject in the middle, one branch per section in its colour, and the key takeaways hanging on the section they
   are said in - one look gives you the idea. Click a section or a takeaway and the page goes to that part and lights

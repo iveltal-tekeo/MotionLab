@@ -1050,7 +1050,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError(I18N.t(str(e))) from None
         if path == "/api/notes-combined/remove":
             return self._json(NT.remove_ask(NT.COMBINED, str(body.get("id") or "")))
-        m = re.fullmatch(r"/api/notes/([^/]+)/(mine|meta|ask|unask)", path)   # My notes; name, tags, ticks; Ask Claude
+        m = re.fullmatch(r"/api/notes/([^/]+)/(mine|meta|ask|unask)", path)   # My notes; name, topic, tags, ticks; Ask Claude
         if m:
             name = urllib.parse.unquote(m[1])
             if m[2] == "ask":
@@ -1062,7 +1062,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(NT.remove_ask(name, str(body.get("id") or "")))
             if m[2] == "mine":
                 return self._json(NT.save_mine(name, str(body.get("text") or "")))
-            return self._json(NT.save_meta(name, body.get("label"), body.get("tags"), body.get("done")))
+            return self._json(NT.save_meta(name, body.get("label"), body.get("tags"), body.get("done"),
+                                           None if body.get("topic") is None else str(body.get("topic"))))
         if path == "/api/batches/forget":               # 0.4.5: a batch row's ✕ (the videos stay as they are)
             return self._json(data.forget_batch(str(body.get("id", ""))))
         m = re.fullmatch(r"/api/thumbs/([^/]+)/(verdicts|remove)", path)   # 0.4.5: a thumbnail set

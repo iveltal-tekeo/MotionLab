@@ -98,6 +98,48 @@ def _clean(s, limit: int) -> str:
     return " ".join(str(s or "").split())[:limit]
 
 
+# A video's topic (2026-12-01, the user: "when analized a lot of videos its very hard to naviget ... put a small
+# indicator of the date it was analized and the topic? so if its about wow forever just let me filter by that or if
+# its about trading"): ONE broad subject per video in note.json `topic` - Claude's with the notes (the gate asks for
+# one), the user's own through the page (Name, topic and tags). A topic already used wins over a spelling that differs
+# only in case, spaces or dashes ("wow-forever" = "WoW Forever"), so the list's chips group them.
+TOPIC_MAX = 40
+
+
+def _topic_key(s) -> str:
+    return re.sub(r"[\s_-]+", " ", str(s or "")).strip().lower()
+
+
+def topics() -> dict[str, int]:
+    """Every topic the notes carry and how many notes carry it, the most used first."""
+    c: dict[str, int] = {}
+    for d in ROOT.iterdir() if ROOT.is_dir() else []:
+        n = _load(d / "note.json") if d.is_dir() else None
+        w = n.get("topic") if isinstance(n, dict) else None
+        if w:
+            c[w] = c.get(w, 0) + 1
+    return dict(sorted(c.items(), key=lambda kv: (-kv[1], kv[0].lower())))
+
+
+def topic_index() -> dict[str, int]:
+    """Each topic's place in the order the topics first appeared (its oldest note first) = its colour on the pages:
+    the same for good, a new topic takes the next one."""
+    first: dict[str, str] = {}
+    for d in ROOT.iterdir() if ROOT.is_dir() else []:
+        n = _load(d / "note.json") if d.is_dir() else None
+        w = n.get("topic") if isinstance(n, dict) else None
+        if w and (w not in first or str(n.get("created") or "") < first[w]):
+            first[w] = str(n.get("created") or "")
+    return {k: i for i, k in enumerate(sorted(first, key=lambda k: (first[k], k.lower())))}
+
+
+def topic_word(s) -> str:
+    """A topic as kept: one short subject, written like a topic already used when it is the same one."""
+    w = re.sub(r"[\s_]+", " ", _clean(s, TOPIC_MAX)).strip(" -")
+    k = _topic_key(w)
+    return next((u for u in topics() if _topic_key(u) == k), w) if k else ""
+
+
 # ------------------------------------------------------------------------------------------------ the transcript
 TOKEN = re.compile(r"[\w']+", re.UNICODE)
 
@@ -372,7 +414,11 @@ def check_draft(name: str, draft: dict) -> tuple[dict, list[str]]:
         bad.append(f"ai_context: {len(ctx)} characters - at most 4000 (~600 words)")
     raw = draft.get("tags") if isinstance(draft.get("tags"), list) else []
     tags = [t for t in dict.fromkeys(_clean(t, 40).lower() for t in raw) if t][:8]
-    out = {"schema": SCHEMA, "name": d.name, "made": _now(), "by": "Claude", "kind": kind,
+    topic = topic_word(draft.get("topic"))
+    if not topic:
+        bad.append("topic: missing - ONE broad subject of a few words that groups this video with others (e.g. "
+                   "'Trading', 'WoW Forever', 'Music') - very general, never a sub-part; reuse a topic `show` lists when it fits")
+    out = {"schema": SCHEMA, "name": d.name, "made": _now(), "by": "Claude", "kind": kind, "topic": topic,
            "lang": _clean(draft.get("lang"), 10) or None, "title": _clean(draft.get("title"), 160) or label_of(n),
            "tldr": tldr, "takeaways": takeaways, "sections": sections, "steps": steps,
            "apply": [a[:300] for a in apply_], "resources": resources, "ai_context": ctx[:4000], "tags": tags,
@@ -390,8 +436,10 @@ def save_notes(name: str, draft: dict) -> dict:
             raise ValueError("nothing saved - fix these and save again:\n- " + "\n- ".join(bad))
         d, n = need(name)
         write_json(d / "notes.json", notes)
-        if n.get("done"):
+        if n.get("done") or not n.get("topic_by_user"):   # the topic: Claude's until the user sets one of their own
             n["done"] = []
+            if not n.get("topic_by_user"):
+                n["topic"] = notes["topic"]
             write_json(d / "note.json", n)
         (d / "notes.md").write_text(render_md(n, notes), encoding="utf-8")
         return notes
@@ -440,6 +488,8 @@ def render_md(n: dict, notes: dict, level: int = 1, context: bool = True) -> str
         L += ["## Resources", ""] + [f"- [{r['name']}]({r['url']})" for r in notes["resources"]] + [""]
     if notes.get("ai_context") and context:
         L += ["## Context for another AI", "", "```text", notes["ai_context"], "```", ""]
+    if n.get("topic"):
+        L += ["Topic: " + n["topic"], ""]
     if notes.get("tags"):
         L += ["Tags: " + ", ".join(notes["tags"]), ""]
     if level > 1:
@@ -485,12 +535,19 @@ def save_mine(name: str, text: str) -> dict:
     return {"ok": True, "saved": _now(), "chars": len(text)}
 
 
-def save_meta(name: str, label_: str | None = None, tags=None, done=None) -> dict:
-    """The name the pages show, the tags and the actions ticked (the folder keeps its name)."""
+def save_meta(name: str, label_: str | None = None, tags=None, done=None, topic=None, by_user: bool = True) -> dict:
+    """The name the pages show, the topic, the tags and the actions ticked (the folder keeps its name). A topic the
+    user sets stays when Claude writes the notes again (by_user=False = Claude's, `notes.py topic`)."""
     with _LOCK:
         d, n = need(name)
         if label_ is not None:
             n["label"] = _clean(label_, 120)
+        if topic is not None:
+            n["topic"] = topic_word(topic)
+            if by_user:
+                n["topic_by_user"] = True
+            else:
+                n.pop("topic_by_user", None)
         if tags is not None:
             raw = tags.split(",") if isinstance(tags, str) else list(tags or [])
             n["tags"] = [t for t in dict.fromkeys(_clean(t, 40).lower() for t in raw) if t][:12]
@@ -501,7 +558,7 @@ def save_meta(name: str, label_: str | None = None, tags=None, done=None) -> dic
         nt = _load(d / "notes.json")
         if done is not None and isinstance(nt, dict):        # the ticks show in the Markdown too
             (d / "notes.md").write_text(render_md(n, nt), encoding="utf-8")
-        return {"label": label_of(n), "tags": n.get("tags") or [], "done": n.get("done") or []}
+        return {"label": label_of(n), "topic": n.get("topic") or "", "tags": n.get("tags") or [], "done": n.get("done") or []}
 
 
 # ------------------------------------------------------------------------------------------------ Ask Claude
@@ -855,6 +912,7 @@ def summary(d: Path, n: dict) -> dict:
     return {"name": d.name, "label": label_of(n), "title": n.get("title"), "url": n.get("url"),
             "platform": n.get("platform"), "uploader": n.get("uploader"), "duration_s": n.get("duration_s"),
             "fps": n.get("fps"), "frames": n.get("frames"), "created": n.get("created"), "tags": n.get("tags") or [],
+            "topic": n.get("topic") or "",
             "ask": n.get("ask") or "", "thumb": _thumb(d), "issues": n.get("issues") or [],
             "video_there": bool(n.get("video")) and v.is_file(),
             "transcript": {"source": tr.get("source"), "words": tr.get("words"), "lang": tr.get("lang"),
@@ -870,7 +928,7 @@ def summary(d: Path, n: dict) -> dict:
 def _find_text(n: dict, nt: dict) -> str:
     """What the Notes list's search reads (2026-11-10, the user: "filters so i can roam around them notes, and maybe a
     search bar"): the names, the channel, the tags, the question, the TL;DR, the takeaways and the sections."""
-    bits = [n.get("title"), n.get("label"), n.get("uploader"), n.get("platform"), n.get("ask"), " ".join(n.get("tags") or []),
+    bits = [n.get("title"), n.get("label"), n.get("topic"), n.get("uploader"), n.get("platform"), n.get("ask"), " ".join(n.get("tags") or []),
             nt.get("title"), nt.get("tldr"), " ".join(nt.get("tags") or [])]
     bits += [f"{x.get('phrase', '')} {x.get('text', '')}" for x in nt.get("takeaways") or [] if isinstance(x, dict)]
     bits += [f"{x.get('title', '')} {x.get('gist', '')}" for x in nt.get("sections") or [] if isinstance(x, dict)]
@@ -884,6 +942,9 @@ def list_notes() -> list[dict]:
         if isinstance(n, dict) and n.get("fps") and n.get("frames"):
             out.append(summary(d, n))
     out.sort(key=lambda x: x.get("created") or "", reverse=True)
+    order = topic_index()
+    for x in out:
+        x["topic_i"] = order.get(x["topic"])
     return out
 
 
@@ -908,7 +969,7 @@ def get(name: str) -> dict:
                combined=[{"id": r["id"], "q": r["q"], "made": r.get("made"), "answered": bool(r.get("answer")),
                           "n": len(r.get("names") or [])} for r in list_combined() if d.name in (r.get("names") or [])],
                sheets=[rel(p) for p in sorted((d / "frames").glob("sheet_*.jpg"))] if (d / "frames").is_dir() else [],
-               spark=_spark_of(n), folder=rel(d))
+               spark=_spark_of(n), folder=rel(d), topics=list(topics()), topic_i=topic_index().get(out["topic"]))
     return out
 
 
@@ -956,7 +1017,10 @@ def show_text(name: str) -> str:
          f"{fps:g} fps · {n['frames']} frames (f0-{int(n['frames']) - 1}, 00:00:00:00 - "
          f"{frame_to_tc(int(n['frames']) - 1, fps, drop)})",
          f"the user asks: {n['ask']}" if n.get("ask") else "the user asks: nothing in particular - the general notes",
-         f"tags: {', '.join(n.get('tags') or []) or '-'}"]
+         f"tags: {', '.join(n.get('tags') or []) or '-'}",
+         f"topic: {n.get('topic') or '-'}{' (the user set it - keep it)' if n.get('topic_by_user') else ''} · topics "
+         f"used so far: {', '.join(f'{k} ({v})' for k, v in topics().items()) or 'none'} - the draft's `topic` reuses "
+         f"one when it fits"]
     if tr:
         L.append(f"transcript: {tr.get('source')} ({tr.get('lang') or '?'}), {len(tr['lines'])} lines, "
                  f"{tr.get('words')} words -> {d / 'content' / 'transcript.txt'}")
@@ -1019,7 +1083,7 @@ def selfcheck() -> int:
             write_json(d / "note.json", {"schema": SCHEMA, "name": "x", "fps": 30.0, "frames": 900, "drop_frame": False,
                                          "chapters": [{"title": "one", "start": 0, "end": 899}], "replayed": [[80, 140]],
                                          "skip": [{"category": "sponsor", "start": 590, "end": 700}]})
-            good = {"kind": "tutorial", "tldr": "Sleep early.", "ai_context": "Notes of a made-up video.",
+            good = {"kind": "tutorial", "topic": "Sleep", "tldr": "Sleep early.", "ai_context": "Notes of a made-up video.",
                     "takeaways": [{"phrase": "Sleep early", "text": "Go to bed early.", "quote": "you should sleep early"}],
                     "sections": [{"title": "Sleep", "chapter": 0, "points": [
                         {"text": "Eat.", "quote": "never skip a meal ... the best ideas come"},
@@ -1067,6 +1131,15 @@ def selfcheck() -> int:
             md = (d / "notes.md").read_text(encoding="utf-8") if (d / "notes.md").exists() else ""
             check((_load(d / "notes.json") or {}).get("takeaways") and label(30, 30.0, False) in md,
                   "a good draft: notes.json + notes.md, the quote's place in the Markdown as frame + timecode")
+            # the topic (2026-12-01): required, one spelling per topic, the user's own kept when Claude writes again
+            check(refused(lambda dr: dr.pop("topic"), "topic: missing"), "notes without a topic: refused")
+            save_meta("x", topic="WoW Forever", by_user=False)
+            check(topic_word(" wow-forever ") == "WoW Forever" and topic_word("Trading") == "Trading",
+                  "a topic already used wins over another spelling of it ('wow-forever' = 'WoW Forever')")
+            save_meta("x", topic="Health")
+            save_notes("x", good)
+            check((_load(d / "note.json") or {}).get("topic") == "Health" and summary(d, _load(d / "note.json"))["topic"] == "Health",
+                  "the user's own topic stays when Claude writes the notes again")
             # one question across two videos (Combine notes): the same gate per point, each point's own video
             shutil.copytree(d, ROOT / "y")
             rec = add_combined(["x", "y"], "What do they agree on?")

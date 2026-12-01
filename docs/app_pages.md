@@ -273,8 +273,26 @@ the video afterwards but keep the notes", no test-yourself questions).
   works (a batch's window lights every row of the batch), and the words of the moment (`pipeState`); a plain download
   = one step; SPARK's *Look the numbers up again* (`spark_numbers`) = one step. The batch on top ("2 of 5 ready", its
   bar). Finished rows stay while the batch runs, then 8 s; a failed one 15 min with why. the platform's thumbnail (else `frames\cover.jpg`), the date, the notes' title, length ·
-  channel · platform, the TL;DR (2 lines), takeaways · sections, two tags, *Waiting for Claude* + *Write the notes*
+  channel · platform, the TL;DR (2 lines), the facts row (below: topic · takeaways, the day), *Waiting for Claude* + *Write the notes*
   until Claude wrote them; Delete on hover (kind `notes`).
+- **Topics and the day** (2026-12-01, the user: "when analized a lot of videos its very hard to naviget througy, could
+  you put a small indicator of the date it was analized and the topic? so if its about wow forever just let me filter
+  by that or if its about trading"): ONE broad topic per video in note.json `topic` (`notes.topic_word`: a topic
+  already used wins over a spelling that differs in case / spaces / dashes). Claude's comes with the notes (the gate
+  refuses notes without one; `show` lists the topics used so far) or `notes.py topic "<topic>" <names>` (the 87 notes
+  before 2026-12-01 got theirs that way; the same day, the user: "be very general" = WoW Forever, Trading, Music,
+  Content creation - one field each, never a sub-part like "Music career"); the
+  user's through *edit* (*Name, topic and tags*, a datalist of the topics; sent only when changed -> `topic_by_user`,
+  kept when Claude writes the notes again). The card's facts row (the same day, the user: "remove the "1062 words
+  heard" detail and replace it with the topic"): the topic chip (`topicChip`; a click filters by it, again = off),
+  then the takeaways count once the notes are written (no sections: the chip keeps its width), and the day on the right (`nDay`: today / yesterday / 1 Dec -
+  never "3 days ago"; the exact time in the tooltip); no words-heard count, no tags (they stay on the video's page),
+  no `pwhen` on the picture. Over the list `#ntopics` (`topicChips`): *All topics*, one chip
+  per topic with its count (most used first), *No topic yet* when some have none - `F.topic` ('-' = none), part of
+  `anFiltered` (so *Combine these N…* takes a topic's videos) and cleared with the rest. A topic's colour = `NCOL` at
+  its `topic_i` (`notes.topic_index`: the order the topics first appeared - stable, distinct up to 8; a name hash
+  gave two pairs near-identical colours). The search finds the topic too; a video's page shows its chip (a click =
+  INDEX's list with that topic) and *analysed <day>*.
 - **The page** (#/note/<name>, `pageNote`): the head = the notes' title (the video's own title on hover), source link ·
   channel · length · fps · tags + *edit* (name and tags, POST `.../meta`), then *Download (.md)* (a small dialog: + the
   whole transcript; GET `.../md` -> a Blob download, Claude's notes + the ticks + My notes), *Copy for another AI*

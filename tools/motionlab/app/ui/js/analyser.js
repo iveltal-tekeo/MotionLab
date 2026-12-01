@@ -170,13 +170,14 @@ const anName = (k, x) => (k === 'videos' ? x.label || x.title : k === 'notes' ? 
 const anFind = (k, x) => k === 'videos' ? [x.label, x.title, x.name, t(x.category_label || ''), (x.tags || []).join(' '), x.platform, ...Object.values(x.lines || {})].join(' ').toLowerCase()
   : (x.find || [x.label, x.title, x.uploader, (x.tags || []).join(' ')].join(' ').toLowerCase());
 const anWhenOf = (k, x) => strTime(k === 'videos' ? x.generated : x.created);
-const anFiltered = F => !!((F.q || '').trim() || F.st || F.plat || F.tag || F.cat || F.foc || F.nk || F.res);
+const anFiltered = F => !!((F.q || '').trim() || F.st || F.plat || F.tag || F.cat || F.foc || F.nk || F.res || F.topic);
 function anFilter(k, items, F) {
   const words = (F.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   const rows = items.filter(x => (!words.length || words.every(w => anFind(k, x).includes(w)))
     && (!F.st || (F.st === 'ready') === anReady(k, x)) && (!F.plat || (x.platform || '') === F.plat)
     && (!F.tag || (x.tags || []).includes(F.tag)) && (!F.cat || x.category === F.cat) && (!F.foc || x.focus === F.foc)
-    && (!F.nk || (x.notes || {}).kind === F.nk) && (!F.res || (x.result || 'unknown') === F.res));
+    && (!F.nk || (x.notes || {}).kind === F.nk) && (!F.res || (x.result || 'unknown') === F.res)
+    && (!F.topic || (F.topic === '-' ? !x.topic : x.topic === F.topic)));
   const by = F.sort || 'new', dur = x => x.duration_s || 0;
   return rows.sort((a, b) => by === 'old' ? anWhenOf(k, a) - anWhenOf(k, b) : by === 'az' ? anName(k, a).localeCompare(anName(k, b), LANG)
     : by === 'long' ? dur(b) - dur(a) : by === 'short' ? dur(a) - dur(b) : anWhenOf(k, b) - anWhenOf(k, a));
@@ -216,7 +217,7 @@ function anList(k, D, F) {
     if (!items.length) return (tail ? `<div class="row frow"><span class="grow"></span>${tail}</div>` : '') + `<div class="pcempty">${{videos: t('The videos you analyse land here - <i>Add videos</i> above.'),
       notes: t('The notes you take land here - <i>Take notes</i> above: a link or a video file.'),
       spark: t('Why your references worked lands here - <i>Analyze with SPARK</i> above: a link or a video file.')}[k]}</div>`;
-    return `${anFilterRow(k, items, F, tail)}${k === 'notes' ? '<div id="ncomb"></div>' : ''}<div id="ancards">${anCards(k, F).html}</div>`;
+    return `${anFilterRow(k, items, F, tail)}${k === 'notes' ? '<div class="ntchips" id="ntopics"></div><div id="ncomb"></div>' : ''}<div id="ancards">${anCards(k, F).html}</div>`;
   }
   if (k === 'thumbs') {
     return D.SETS.length ? `<div class="cards pcards">${D.SETS.map(setCard).join('')}</div>`
@@ -250,7 +251,11 @@ function anListWire(main, F, draw, wait) {      // the filters and bars a list m
       if (k === 'notes') { const w = $('#ncombw', main), P = combPick(F, C.rows);
         if (w) w.textContent = P ? t('Combine these {n}…', {n: P.length}) : t('Combine notes…'); combDraw(); }
       $('#fcount', main).textContent = anFiltered(F) ? t('{n} of {total}', {n: C.n, total: AN_LAST.items.length}) : '';
-      $$('[data-fclear]', box).forEach(a => a.onclick = e => { e.preventDefault(); Object.assign(F, {q: '', st: '', plat: '', tag: '', cat: '', foc: '', nk: '', res: ''});
+      const tc = $('#ntopics', main);                     // the topics: the row's chips and each card's own
+      if (tc) tc.innerHTML = topicChips(AN_LAST.items, F);
+      $$('#ntopics [data-topic], #ancards [data-topic]', main).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation();
+        const v = b.dataset.topic; F.topic = b.classList.contains('ntopic') && F.topic === v ? '' : v; cards(); });
+      $$('[data-fclear]', box).forEach(a => a.onclick = e => { e.preventDefault(); Object.assign(F, {q: '', st: '', plat: '', tag: '', cat: '', foc: '', nk: '', res: '', topic: ''});
         $$('.anfil select', main).forEach(s => { if (s.id !== 'fsort') s.value = ''; }); $('#fq', main).value = ''; cards(); }); };
     const pick = {fst: 'st', fplat: 'plat', ftag: 'tag', ffoc: 'foc', fcat: 'cat', fnk: 'nk', fres: 'res'};
     Object.entries(pick).forEach(([id, key]) => on('#' + id, 'onchange', e => { F[key] = e.target.value; cards(); }));
@@ -333,7 +338,7 @@ async function anOverview(main) {
     anListWire(main, F, draw, wait);
     failedBar($('#anfail', main), '', draw);
     $$('[data-antab]', main).forEach(a => a.onclick = e => { e.preventDefault(); tab = a.dataset.antab; anPref('anTab', tab);
-      Object.assign(F, {q: '', st: '', plat: '', tag: '', cat: '', foc: '', nk: '', res: '', sort: undefined, focusQ: false}); draw(); });   // each tab its own filters
+      Object.assign(F, {q: '', st: '', plat: '', tag: '', cat: '', foc: '', nk: '', res: '', topic: '', sort: undefined, focusQ: false}); draw(); });   // each tab its own filters
     if (stop) stop();
     const live = mascotsLive(main), prog = progressPanel($('#avprog', main), () => draw(), ['download', 'analyze', 'notes', 'spark', 'spark_numbers', ...THUMBS_JOBS]);
     stop = () => { prog(); live(); };
@@ -426,19 +431,36 @@ function diveHtml(a, i, cmd, src) {
 }
 const noteDives = R => (R.asks || []).map((a, i) => diveHtml(a, i, `/take-notes ${R.name} ask ${a.id}`, {fps: R.fps})).join('')
   || `<div class="small dim">${t('No questions yet.')}</div>`;
+// a note's topic and the day it was analysed (2026-12-01, the user: "when analized a lot of videos its very hard to
+// naviget througy, could you put a small indicator of the date it was analized and the topic? so if its about wow
+// forever just let me filter by that or if its about trading"): a topic keeps one colour everywhere (the server's
+// `topic_i` = the order the topics first appeared, so two topics never share one until there are more than NCOL), a
+// click on it shows only that topic; the day as a date, never "3 days ago" (today / yesterday stay words)
+const topicCol = i => NCOL[(i || 0) % NCOL.length];
+const topicChip = (k, i) => k ? `<button type="button" class="ntopic" data-topic="${esc(k)}" style="--c:${topicCol(i)}" title="${ta('Show only the notes about {topic}', {topic: k})}">${esc(k)}</button>` : '';
+const nDay = s => { const ts = strTime(s); if (!ts) return '';
+  const d = new Date(ts * 1000), now = new Date(), d0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((d0(now) - d0(d)) / 864e5);
+  return n <= 0 ? t('today') : n === 1 ? t('yesterday') : `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : ''}`; };
+// the chips over the Notes list: every topic with its count, the one picked lit; *No topic yet* only when some have none
+function topicChips(items, F) {
+  const c = {}, ix = {}; items.forEach(x => { c[x.topic || ''] = (c[x.topic || ''] || 0) + 1; if (x.topic) ix[x.topic] = x.topic_i; });
+  const L = Object.entries(c).filter(([k]) => k).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], LANG));
+  if (!L.length) return '';
+  const chip = (k, label, n) => `<button type="button" class="ntchip${(F.topic || '') === k ? ' on' : ''}" data-topic="${esc(k)}"${k && k !== '-' ? ` style="--c:${topicCol(ix[k])}"` : ''}>${esc(label)}<span>${n}</span></button>`;
+  return chip('', t('All topics'), items.length) + L.map(([k, n]) => chip(k, k, n)).join('') + (c[''] ? chip('-', t('No topic yet'), c['']) : '');
+}
 function noteCard(n) {
-  const when = strTime(n.created), N = n.notes;
+  const N = n.notes, day = nDay(n.created);
   const st = n.status === 'ready' ? `<span class="small fnl grow ok">${t('✓ Notes ready')}</span>`
     : n.status === 'claude' ? `<span class="small fnl grow">${t('Waiting for Claude')}</span>${claudeBtn('/take-notes ' + n.name, t('Write the notes'), 'notes', n.name)}`
     : `<span class="small fnl grow bad">${t('No words or frames found')}</span>`;
   return `<div class="card pcard ncard"><a class="clink" href="#/note/${encodeURIComponent(n.name)}">
     <div class="ppic">${n.thumb ? `<img src="${fileUrl(n.thumb)}" loading="lazy" alt="">` : mascot('index', {size: 72, animated: false})}
-      <span class="pbadges">${n.status === 'claude' ? `<span class="pbadge todo">${t('notes not written yet')}</span>` : ''}</span>
-      ${when ? `<span class="pwhen" title="${esc(n.created || '')}">${esc(whenWords(when))}</span>` : ''}</div>
+      <span class="pbadges">${n.status === 'claude' ? `<span class="pbadge todo">${t('notes not written yet')}</span>` : ''}</span></div>
     <div class="cb"><span class="ct"${n.title && n.title !== n.label ? ` title="${esc(n.title)}"` : ''}>${esc(N && N.title || n.label)}</span><div class="small">${[lenWords(n.frames, n.fps), esc(n.uploader || ''), esc(n.platform || '')].filter(Boolean).join(' · ')}</div></div></a>
     ${N && N.tldr ? `<div class="small muted ntl2">${esc(N.tldr)}</div>` : ''}
-    <div class="pfacts"><span>${N ? tn(N.takeaways, '<b>{n}</b> takeaway', '<b>{n}</b> takeaways') + (N.sections ? ' · ' + tn(N.sections, '<b>{n}</b> section', '<b>{n}</b> sections') : '')
-      : n.transcript ? tn(n.transcript.words || 0, '{n} word heard', '{n} words heard') : ''}</span>${(n.tags || []).slice(0, 2).map(g => `<span class="tag dim">${esc(g)}</span>`).join(' ')}</div>
+    <div class="pfacts"><span class="nfl">${topicChip(n.topic, n.topic_i)}${N ? `<span>${tn(N.takeaways, '<b>{n}</b> takeaway', '<b>{n}</b> takeaways')}</span>` : ''}</span>
+      ${day ? `<span class="nday" title="${ta('Analysed {when}', {when: n.created || ''})}"><svg class="i"><use href="#i-calendar"/></svg>${esc(day)}</span>` : ''}</div>
     <div class="cact">${st}</div>
     <span class="pdel">${delBtn('notes', n.name)}</span></div>`;
 }
@@ -524,7 +546,7 @@ async function combineModal(opts = {}) {
     <div class="row ncfind"><label class="ansearch"><svg class="i"><use href="#i-search"/></svg><input type="search" id="ncf" placeholder="${ta('Search names, channels, tags and what Claude wrote…')}" autocomplete="off"></label>
       <a href="#" id="ncshown" class="small" hidden></a><span class="grow"></span><span class="small" id="ncn"></span></div>
     <div class="avfiles ncpick">${all.map(n => `<label class="avfile"><input type="checkbox" value="${esc(n.name)}" ${had.has(n.name) ? 'checked' : ''}>${n.thumb ? `<img src="${fileUrl(n.thumb)}" alt="" loading="lazy">` : ''}
-      <span class="grow">${esc(n.notes && n.notes.title || n.label)}</span><span class="small dim">${esc(lenWords(n.frames, n.fps))}${(n.tags || []).length ? ' · ' + esc(n.tags.slice(0, 2).join(', ')) : ''}</span></label>`).join('')}</div>
+      <span class="grow">${esc(n.notes && n.notes.title || n.label)}</span><span class="small dim">${esc(lenWords(n.frames, n.fps))}${n.topic ? ' · ' + esc(n.topic) : ''}${(n.tags || []).length ? ' · ' + esc(n.tags.slice(0, 2).join(', ')) : ''}</span></label>`).join('')}</div>
     <div class="avstep"><b>2</b><span>${t('What do you want?')}</span></div>
     <div class="ncways"><div class="ncway"><b>${t('One Markdown file')}</b><span class="small muted">${t("Every video's notes, your own notes and one context block for another AI - made by MotionLab, no Claude.")}</span>
         <button class="btn" id="ncmd" disabled><svg class="i"><use href="#i-download"/></svg>${t('Download (.md)')}</button></div>
@@ -848,8 +870,8 @@ async function pageNote(main, name, atF) {
   const done = new Set(R.done || []);
   const head = `<div class="head"><div><div class="crumb"><a href="#/analyze">${t('Analyser')}</a> / <a href="#/analyze/notes">INDEX</a> / ${t('notes')}</div>
       <div class="mtitle mhost">${mascot('index', {size: 46})}<h1${R.title && R.title !== R.label ? ` title="${esc(R.title)}"` : ''}>${esc(N && N.title || R.label)}</h1></div>
-      <div class="sub">${[R.url ? `<a href="${esc(R.url)}" target="_blank" rel="noopener">${esc(R.platform || t('source'))}</a>` : '', esc(R.uploader || ''), lenWords(R.frames, fps),
-        `${numStr(fps)} fps`, (R.tags || []).map(g => `<span class="tag dim">${esc(g)}</span>`).join(' ')].filter(Boolean).join(' · ')} <a href="#" id="nmeta" class="small">${t('edit')}</a></div></div>
+      <div class="sub">${topicChip(R.topic, R.topic_i)}${[R.url ? `<a href="${esc(R.url)}" target="_blank" rel="noopener">${esc(R.platform || t('source'))}</a>` : '', esc(R.uploader || ''), lenWords(R.frames, fps),
+        `${numStr(fps)} fps`, nDay(R.created) ? t('analysed {day}', {day: nDay(R.created)}) : '', (R.tags || []).map(g => `<span class="tag dim">${esc(g)}</span>`).join(' ')].filter(Boolean).join(' · ')} <a href="#" id="nmeta" class="small">${t('edit')}</a></div></div>
     <div class="row">${N ? `<button class="btn" id="ndl"><svg class="i"><use href="#i-download"/></svg>${t('Download (.md)')}</button>
         <button class="btn" id="nctx"><svg class="i"><use href="#i-copy"/></svg>${t('Copy for another AI')}</button>` : ''}
       ${sparkLink(R.spark, R.video_there ? R.video : '')}
@@ -1039,14 +1061,20 @@ async function pageNote(main, name, atF) {
       } catch (e) { toast(e.message, 'err'); }
     };
   });
+  $$('.head [data-topic]', main).forEach(b => b.onclick = () => {   // the topic: INDEX's list with that topic alone
+    Object.assign(anF('notes'), {q: '', topic: b.dataset.topic}); location.hash = '#/analyze/notes'; });
   $('#nmeta', main).onclick = e => {
     e.preventDefault();
-    modal(`<h2>${t('Name and tags')}</h2><div class="form"><label for="nml">${t('Name')}</label><input type="text" id="nml" maxlength="120" value="${esc(R.label || '')}">
+    modal(`<h2>${t('Name, topic and tags')}</h2><div class="form"><label for="nml">${t('Name')}</label><input type="text" id="nml" maxlength="120" value="${esc(R.label || '')}">
+      <label for="nmp">${t('Topic')}</label><input type="text" id="nmp" maxlength="40" list="nmpl" value="${esc(R.topic || '')}" placeholder="${ta('e.g. Trading, WoW Forever, Music')}" autocomplete="off">
+      <datalist id="nmpl">${(R.topics || []).map(k => `<option value="${esc(k)}">`).join('')}</datalist>
       <label for="nmt">${t('Tags')}</label><input type="text" id="nmt" value="${esc((R.tags || []).join(', '))}" placeholder="${ta('e.g. pricing, freelance, editing')}"></div>
       <div class="row" style="margin-top:14px"><button class="btn pri" id="nmgo">${t('Save')}</button><button class="btn" id="nmno">${t('Cancel')}</button></div>`, el => {
       $('#nmno', el).onclick = closeModal;
       $('#nmgo', el).onclick = async () => {
-        try { await api(`/api/notes/${encodeURIComponent(R.name)}/meta`, {label: $('#nml', el).value, tags: $('#nmt', el).value}); closeModal(); route(); }
+        const tp = $('#nmp', el).value.trim(), body = {label: $('#nml', el).value, tags: $('#nmt', el).value};
+        if (tp !== (R.topic || '')) body.topic = tp;           // only a topic the user changed becomes theirs
+        try { await api(`/api/notes/${encodeURIComponent(R.name)}/meta`, body); closeModal(); route(); }
         catch (err) { toast(err.message, 'err'); }
       };
     });

@@ -45,7 +45,7 @@ first (the user's ask: Claude's part runs by itself); finish, then say what you 
 
 ## 3. The draft (JSON, written with the Write tool into `.app\dev\notes_<name>.json`)
 ```json
-{"kind": "tutorial", "lang": "en", "title": "the subject in plain words, not the clickbait title",
+{"kind": "tutorial", "lang": "en", "topic": "Freelancing", "title": "the subject in plain words, not the clickbait title",
  "tldr": "One or two sentences: what it is about and what it concludes.",
  "takeaways": [{"phrase": "Charge for outcomes", "text": "One sentence in plain words.",
                 "quote": "charge for the outcome not the hours", "at": 5400}],
@@ -62,6 +62,11 @@ first (the user's ask: Claude's part runs by itself); finish, then say what you 
   sections = the creator's chapters when there are some (`chapter` = its number from show, from 0), else 3-6 of your
   own, each a title + one-line gist + at most 5 points; `steps` only for a how-to (leave it out otherwise); 1-5
   `apply` actions, concrete and doable; `resources` only links the description gives (none = leave it out).
+- `topic` (required, 2026-12-01 - the Notes list filters by it): ONE very general subject, one to three words, that
+  groups the video with the user's other notes - the game, the market, the field ("WoW Forever", "Trading", "Music",
+  "Content creation"; the user: "be very general"), never a sub-part of it ("Music", not "Vocal mixing" or "Music
+  career" - those go in `tags`). Reuse a topic `show` lists whenever the video belongs to it, spelled the same; a new
+  topic only for a really new field. A topic the user set on the page stays (show says so).
 - `at` = a frame hint when a quote is said more than once (the tool picks the nearest). The tool finds every quote and
   sets the frame + timecode itself - never type a timecode into a text.
 - Prefer a *Most replayed* moment's idea as a takeaway when it is one (show lists them; the page marks it).

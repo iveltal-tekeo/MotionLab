@@ -18,6 +18,9 @@ frame + timecode (the design: tools\\motionlab\\notes.py and docs\\plans.md 0.6.
           Claude's answer through the same gate: {"title", "summary", "points": [{"text", "quote" | "shown", "video"}],
           "more": "Markdown - Claude's own knowledge beyond the video(s), no frame numbers"}; across videos more
           points and a longer `more` (ask prints the room), and a "group" on every point = a heading over them
+    .venv\\Scripts\\python tools\\notes.py topic "<topic>" <name> [<name> ...]
+          set Claude's topic on notes already written (2026-12-01: the Notes list's topic chips) - never over a topic
+          the user set on the page; `topics` = every topic and how many notes carry it
     .venv\\Scripts\\python tools\\notes.py pending           the notes waiting for Claude
     .venv\\Scripts\\python tools\\notes.py list
 
@@ -357,9 +360,26 @@ def main() -> int:
     s.add_argument("name")
     s.add_argument("id")
     s.add_argument("draft")
+    s = sub.add_parser("topic")
+    s.add_argument("topic")
+    s.add_argument("names", nargs="+")
+    sub.add_parser("topics")
     sub.add_parser("pending")
     sub.add_parser("list")
     a = ap.parse_args()
+    if a.cmd == "topic":
+        for nm in a.names:
+            n = json.loads((N.note_dir(safe_name(nm)) / "note.json").read_text(encoding="utf-8"))
+            if n.get("topic_by_user"):
+                print(f"kept: {nm} - the user's own topic {n.get('topic')!r}")
+                continue
+            r = N.save_meta(safe_name(nm), topic=a.topic, by_user=False)
+            print(f"{nm}: {r['topic']}")
+        return 0
+    if a.cmd == "topics":
+        for k, v in N.topics().items():
+            print(f"{v:4d}  {k}")
+        return 0
     if a.cmd == "prepare":
         return prepare(a)
     if a.cmd == "show":

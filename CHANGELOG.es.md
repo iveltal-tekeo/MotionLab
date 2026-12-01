@@ -9,6 +9,12 @@ pequeño; una `0.x.y.z` de cuatro partes es un paso pequeño entre ellas (arregl
 
 ## Sin publicar
 
+- **Notas: un tema en cada vídeo y un clic para ver solo ese tema** - con muchos vídeos costaba moverse por la lista
+  de Notas. Ahora cada tarjeta muestra su tema (Trading, WoW Forever, Música...) con un color propio y el
+  día en que se analizó. Encima de la lista hay una etiqueta por tema con cuántas notas tiene: pulsa una y solo
+  quedan esas notas; *Todos los temas* lo devuelve todo. Claude pone un tema a cada vídeo nuevo junto con sus notas,
+  reutilizando los que ya tienes, y tus notas de antes ya tienen el suyo. Para cambiarlo, usa *editar* en la página
+  de notas de un vídeo (*Nombre, tema y etiquetas*); tu tema se queda aunque Claude vuelva a escribir las notas.
 - **Un mapa dibujado a mano de las notas de cada vídeo** - las notas de un vídeo empiezan ahora con un mapa mental
   a lápiz bajo el TL;DR: el tema en el centro, una rama por sección con su color y las ideas clave colgando de la
   sección donde se dicen - de un vistazo captas la idea. Haz clic en una sección o en una idea clave y la página va a
